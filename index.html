@@ -258,12 +258,24 @@ const ICON = {
 };
 
 /* ---------- phone number helpers ---------- */
-function normalize(s) {                       // digits only; drop a leading +1 / 1 on 11-digit numbers
-  let d = String(s || '').replace(/\D/g, '');
-  if (d.length === 11 && d[0] === '1') d = d.slice(1);
-  return d;
+function normalize(s) {                       // digits only, without the leading +1 / 1 country code
+  const d = String(s || '').replace(/\D/g, '');
+  return d.length > 1 && d[0] === '1' ? d.slice(1) : d;
 }
-const validRaw = r => /^\d{7,15}$/.test(r);
+const validRaw = r => /^\d{10}$/.test(r);
+// Formats a phone box while someone types or pastes: 8005551234 -> (800) 555-1234
+function formatPhoneInput(el) {
+  const before = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, '');
+  const all = el.value.replace(/\D/g, ''), d = normalize(el.value);
+  let digitsLeft = Math.max(0, before.length - (all.length - d.length));
+  const out = d.length < 4 || d.length > 10 ? d
+    : `(${d.slice(0, 3)}) ${d.slice(3, 6)}${d.length > 6 ? '-' + d.slice(6) : ''}`;
+  if (out === el.value) return;
+  el.value = out;
+  let pos = 0;
+  while (pos < out.length && digitsLeft > 0) { if (/\d/.test(out[pos])) digitsLeft--; pos++; }
+  if (document.activeElement === el) el.setSelectionRange(pos, pos);
+}
 function pretty(raw) {
   if (/^\d{10}$/.test(raw)) return `(${raw.slice(0, 3)}) ${raw.slice(3, 6)}-${raw.slice(6)}`;
   if (/^\d{7}$/.test(raw)) return `${raw.slice(0, 3)}-${raw.slice(3)}`;
@@ -363,8 +375,7 @@ async function runSearch(explicit) {
   const out = $('#result');
   const raw = normalize($('#q').value);
   if (!raw) { out.innerHTML = ''; return; }
-  if (raw.length < 7) { out.innerHTML = explicit ? `<div class="msg err">Enter the full number (at least 7 digits).</div>` : ''; return; }
-  if (raw.length > 15) { out.innerHTML = `<div class="msg err">That number is too long.</div>`; return; }
+  if (!validRaw(raw)) { out.innerHTML = explicit || raw.length > 10 ? `<div class="msg err">Enter a 10-digit phone number, like (555) 867-5309.</div>` : ''; return; }
   const seq = ++searchSeq;
   out.innerHTML = loadingBlock('Searching…');
   const { data, error } = await db.from('number_stats')
@@ -391,7 +402,7 @@ async function submitReport(e) {
   if (!user) { openAuth('login'); return; }
   const raw = normalize($('#r-num').value);
   const text = $('#r-desc').value.trim();
-  if (!validRaw(raw)) return setReportMsg('Enter a valid phone number (7 to 15 digits).', 'err');
+  if (!validRaw(raw)) return setReportMsg('Enter a 10-digit phone number, like (555) 867-5309.', 'err');
   if (!text) return setReportMsg('Add a short description.', 'err');
   if (text.length > MAX_DESC) return setReportMsg(`Keep it under ${MAX_DESC} characters.`, 'err');
   const btn = $('#r-submit'); btn.disabled = true; setReportMsg('', '');
@@ -659,7 +670,8 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#auth').hidden) closeAuth(); });
 $('#auth').addEventListener('click', e => { if (e.target.id === 'auth') closeAuth(); });
-$('#q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => runSearch(false), 450); });
+$('#r-num').addEventListener('input', e => formatPhoneInput(e.target));
+$('#q').addEventListener('input', () => { formatPhoneInput($('#q')); clearTimeout(searchTimer); searchTimer = setTimeout(() => runSearch(false), 450); });
 bindCounter($('#r-desc'), $('#r-count'));
 
 renderNav();
