@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Phone Numbers</title>
-<meta name="description" content="Look up a phone number and see what the community says: reviews, thumbs up and thumbs down." />
+<meta name="description" content="Look up a phone number and see what the community says: how many people say it is legit, how many say it is a scam, and their reviews." />
 
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-GSGKRQZQMN"></script>
@@ -83,7 +83,7 @@
   .stat.up { color: var(--up); } .stat.down { color: var(--down); }
   .stat svg { width: 15px; height: 15px; }
 
-  /* ---------- top 20 ---------- */
+  /* ---------- main page list ---------- */
   .row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
   .rank { font-family: var(--mono); font-size: 12px; color: var(--text3); width: 22px; padding-top: 16px; text-align: right; flex-shrink: 0; }
   .row .card { flex: 1; min-width: 0; }
@@ -110,14 +110,13 @@
   .review .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--text3); flex-wrap: wrap; }
   .review .who { color: var(--text2); font-family: var(--mono); }
   .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--line2); border-radius: 4px; padding: 1px 7px; color: var(--text2); margin-right: 6px; }
-  .tag.top { color: var(--amber); border-color: #3a2a0a; }
   .review-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
-  .votes { display: flex; gap: 8px; }
+  .votes { display: flex; gap: 8px; margin-top: 14px; }
+  .vote-hint { font-size: 12px; color: var(--text3); margin-top: 8px; }
   .vote { display: inline-flex; align-items: center; gap: 7px; min-width: 64px; justify-content: center; padding: 9px 12px; border-radius: 999px;
     border: 1px solid var(--line2); background: var(--bg2); color: var(--text2); font-family: var(--mono); font-size: 13px; cursor: pointer; }
   .vote svg { width: 18px; height: 18px; }
   .vote:hover:not(:disabled) { border-color: #555; color: var(--text); }
-  .vote:disabled { opacity: .4; cursor: not-allowed; }
   .vote.up.on { color: var(--up); border-color: var(--up); background: #0a1a0f; }
   .vote.down.on { color: var(--down); border-color: var(--down); background: #1a0a0a; }
   .vote.on svg { fill: currentColor; }
@@ -180,7 +179,7 @@
   </section>
 
   <div class="wrap">
-    <div class="label">Top 20 reported numbers</div>
+    <div class="label" id="top-label">Top 10 in the past 24 hours</div>
     <div id="top-list"></div>
 
     <hr class="divider" />
@@ -272,9 +271,9 @@ const withTimeout = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => 
 /* ---------- state ---------- */
 let user = null;
 let authReady = false;
-let ctx = null;                 // number page: { num, reviews, myVotes }
+let ctx = null;                 // number page: { num, reviews, myVote }  myVote: 1 Legit, -1 Scam, 0 none
 let navSeq = 0, searchSeq = 0, searchTimer = null, topRows = null;
-const voting = new Set();
+let voting = false;
 
 const displayName = u => (u && (u.user_metadata?.name || (u.email || '').split('@')[0])) || 'Member';
 
@@ -324,18 +323,14 @@ function openHome() { show('home'); loadTop(); }
 async function loadTop() {
   const box = $('#top-list');
   if (topRows) renderTop(topRows); else box.innerHTML = loadingBlock();
-  const { data, error } = await db.from('number_stats')
-    .select('id,raw,display,review_count,up_total,down_total,top_description')
-    .gt('review_count', 0)
-    .order('review_count', { ascending: false })
-    .order('up_total', { ascending: false })
-    .order('created_at', { ascending: true })
-    .limit(20);
+  // most reviews + votes in the past 24 hours, or the single latest number if there were none
+  const { data, error } = await db.rpc('recent_numbers');
   if (error) { console.error(error); if (!topRows) box.innerHTML = errorBlock('Could not load the list right now.', 'retry-top'); return; }
   topRows = data || []; renderTop(topRows);
 }
 function renderTop(rows) {
   const box = $('#top-list');
+  $('#top-label').textContent = rows.length && !rows[0].is_recent ? 'Latest number' : 'Top 10 in the past 24 hours';
   if (!rows.length) { box.innerHTML = `<div class="empty">No reports yet. Be the first to report a number.</div>`; return; }
   box.innerHTML = rows.map((n, i) => `
     <div class="row">
@@ -416,7 +411,7 @@ async function openNumber(raw) {
   $('#num-head').innerHTML = `<div class="page-num">${esc(pretty(raw))}</div>`;
   $('#composer').innerHTML = '';
   $('#reviews-list').innerHTML = loadingBlock();
-  const { data: num, error } = await db.from('numbers').select('id,raw,display').eq('raw', raw).maybeSingle();
+  const { data: num, error } = await db.from('numbers').select('id,raw,display,legit_count,scam_count').eq('raw', raw).maybeSingle();
   if (seq !== navSeq) return;
   if (error) { console.error(error); $('#reviews-list').innerHTML = errorBlock('Could not load this number.', 'retry-number'); return; }
   if (!num) {
@@ -427,27 +422,28 @@ async function openNumber(raw) {
 }
 async function loadReviews(num, seq = navSeq) {
   const { data: reviews, error } = await db.from('reviews')
-    .select('id,user_id,description,up_count,down_count,score,created_at,profiles!reviews_user_id_fkey(name)')
+    .select('id,user_id,description,created_at,profiles!reviews_user_id_fkey(name)')
     .eq('number_id', num.id)
-    .order('score', { ascending: false })
     .order('created_at', { ascending: false });
   if (seq !== navSeq) return;
   if (error) { console.error(error); $('#reviews-list').innerHTML = errorBlock('Could not load reviews.', 'retry-number'); return; }
-  const myVotes = {};
-  if (user && reviews.length) {
-    const v = await db.from('review_votes').select('review_id,value').in('review_id', reviews.map(r => r.id));
+  let myVote = 0;
+  if (user) {
+    const v = await db.from('number_votes').select('value').eq('number_id', num.id).eq('user_id', user.id).maybeSingle();
     if (seq !== navSeq) return;
-    (v.data || []).forEach(x => { myVotes[x.review_id] = x.value; });
+    myVote = v.data?.value || 0;
   }
-  ctx = { num, reviews, myVotes };
+  ctx = { num, reviews, myVote };
   renderHead(); renderComposer(); renderList();
 }
 function renderHead() {
   if (!ctx) return;
-  const up = ctx.reviews.reduce((a, r) => a + r.up_count, 0);
-  const down = ctx.reviews.reduce((a, r) => a + r.down_count, 0);
-  $('#num-head').innerHTML = `<div class="page-num">${esc(ctx.num.display)}</div>
-    ${statsRow(up, down, `<span>${plural(ctx.reviews.length, 'report')}</span>`)}`;
+  const { num, reviews, myVote } = ctx;
+  const btn = (v, cls, label, count) => `<button class="vote ${cls}${myVote === v ? ' on' : ''}" data-act="vote" data-v="${v}" aria-pressed="${myVote === v}" aria-label="${label}: ${plural(count, 'vote')}">${ICON[cls]}<span class="vlabel">${label}</span><span>${count}</span></button>`;
+  $('#num-head').innerHTML = `<div class="page-num">${esc(num.display)}</div>
+    <div class="stats"><span>${plural(reviews.length, 'report')}</span></div>
+    <div class="votes">${btn(1, 'up', 'Legit', num.legit_count)}${btn(-1, 'down', 'Scam', num.scam_count)}</div>
+    <div class="vote-hint">${myVote ? `You said this number is ${myVote === 1 ? 'legit' : 'a scam'}. Tap again to undo.` : 'Is this number legit or a scam? One vote per person.'}</div>`;
 }
 function renderComposer() {
   const box = $('#composer');
@@ -471,20 +467,12 @@ function renderList() {
   const box = $('#reviews-list');
   if (!ctx) return;
   if (!ctx.reviews.length) { box.innerHTML = `<div class="empty">No reviews yet.</div>`; return; }
-  box.innerHTML = ctx.reviews.map((r, i) => {
+  box.innerHTML = ctx.reviews.map(r => {
     const mine = !!user && r.user_id === user.id;
-    const my = ctx.myVotes[r.id] || 0;
-    const dis = mine ? 'disabled title="You can\'t vote on your own review"' : '';
     return `<article class="review${mine ? ' mine' : ''}">
       <div class="text">${esc(r.description)}</div>
-      <div class="review-foot">
-        <div class="votes">
-          <button class="vote up${my === 1 ? ' on' : ''}" data-act="vote" data-id="${esc(r.id)}" data-v="1" aria-pressed="${my === 1}" aria-label="Legit, thumbs up: ${r.up_count}" ${dis}>${ICON.up}<span class="vlabel">Legit</span><span>${r.up_count}</span></button>
-          <button class="vote down${my === -1 ? ' on' : ''}" data-act="vote" data-id="${esc(r.id)}" data-v="-1" aria-pressed="${my === -1}" aria-label="Scam, thumbs down: ${r.down_count}" ${dis}>${ICON.down}<span class="vlabel">Scam</span><span>${r.down_count}</span></button>
-        </div>
-        ${mine ? `<button class="btn sm danger" data-act="del-review" data-id="${esc(r.id)}">Delete</button>` : ''}
-      </div>
-      <div class="meta"><span>${i === 0 && r.score > 0 ? '<span class="tag top">Top review</span>' : ''}${mine ? '<span class="tag">You</span>' : ''}<span class="who">${esc(r.profiles?.name || 'Member')}</span></span><span>${esc(fmtDate(r.created_at))}</span></div>
+      <div class="meta"><span>${mine ? '<span class="tag">You</span>' : ''}<span class="who">${esc(r.profiles?.name || 'Member')}</span></span><span>${esc(fmtDate(r.created_at))}</span></div>
+      ${mine ? `<div class="review-foot"><button class="btn sm danger" data-act="del-review" data-id="${esc(r.id)}">Delete</button></div>` : ''}
     </article>`;
   }).join('');
 }
@@ -515,27 +503,25 @@ async function deleteReview(btn) {
   topRows = null; toast('Review deleted'); await loadReviews(ctx.num);
 }
 
-/* ---------- voting: one vote per user per review; tap the same thumb again to retract ---------- */
-function applyLocal(r, from, to) {
-  if (from === 1) r.up_count--; if (from === -1) r.down_count--;
-  if (to === 1) r.up_count++; if (to === -1) r.down_count++;
-  r.score = r.up_count - r.down_count;
-  if (to === 0) delete ctx.myVotes[r.id]; else ctx.myVotes[r.id] = to;
+/* ---------- voting: one Legit or Scam vote per person per number; tap the same button again to undo ---------- */
+function applyLocal(num, from, to) {
+  if (from === 1) num.legit_count--; if (from === -1) num.scam_count--;
+  if (to === 1) num.legit_count++; if (to === -1) num.scam_count++;
+  ctx.myVote = to;
 }
-async function vote(id, v) {
+async function vote(v) {
   if (!user) { openAuth('login'); return; }
-  const r = ctx && ctx.reviews.find(x => x.id === id);
-  if (!r || r.user_id === user.id || voting.has(id)) return;
-  voting.add(id);
-  const prev = ctx.myVotes[id] || 0;
+  if (!ctx || voting) return;
+  voting = true;
+  const { num, myVote: prev } = ctx;
   const next = prev === v ? 0 : v;
-  applyLocal(r, prev, next); renderList(); renderHead();
+  applyLocal(num, prev, next); renderHead();
   let res;
-  if (next === 0) res = await db.from('review_votes').delete().eq('review_id', id).eq('user_id', user.id);
-  else if (prev === 0) res = await db.from('review_votes').insert({ review_id: id, user_id: user.id, value: next });
-  else res = await db.from('review_votes').update({ value: next }).eq('review_id', id).eq('user_id', user.id);
-  voting.delete(id);
-  if (res.error) { console.error(res.error); toast('Could not save your vote.', 'err'); loadReviews(ctx.num); }
+  if (next === 0) res = await db.from('number_votes').delete().eq('number_id', num.id).eq('user_id', user.id);
+  else if (prev === 0) res = await db.from('number_votes').insert({ number_id: num.id, user_id: user.id, value: next });
+  else res = await db.from('number_votes').update({ value: next }).eq('number_id', num.id).eq('user_id', user.id);
+  voting = false; topRows = null;
+  if (res.error) { console.error(res.error); toast('Could not save your vote.', 'err'); route(); }
 }
 
 /* =====================  MY ACTIVITY  ===================== */
@@ -549,18 +535,18 @@ async function openMe() {
   }
   box.innerHTML = loadingBlock();
   const [rv, vt] = await Promise.all([
-    db.from('reviews').select('id,description,up_count,down_count,created_at,numbers(raw,display)').eq('user_id', user.id).order('created_at', { ascending: false }),
-    db.from('review_votes').select('value,created_at,reviews(description,numbers(raw,display))').order('created_at', { ascending: false }).limit(50)
+    db.from('reviews').select('id,description,created_at,numbers(raw,display)').eq('user_id', user.id).order('created_at', { ascending: false }),
+    db.from('number_votes').select('value,voted_at,numbers(raw,display)').order('voted_at', { ascending: false }).limit(50)
   ]);
   if (seq !== navSeq) return;
   if (rv.error || vt.error) { box.innerHTML = errorBlock('Could not load your activity.', 'retry-me'); return; }
   const mineHtml = rv.data.length ? rv.data.map(r => `<a class="card" style="margin-bottom:8px" href="#/n/${esc(r.numbers?.raw)}">
       <div class="num">${esc(r.numbers?.display)}</div><div class="snippet">${esc(r.description)}</div>
-      ${statsRow(r.up_count, r.down_count, `<span>${esc(fmtDate(r.created_at))}</span>`)}</a>`).join('')
+      <div class="stats"><span>${esc(fmtDate(r.created_at))}</span></div></a>`).join('')
     : `<div class="empty">You haven't reviewed any numbers yet.</div>`;
-  const votesHtml = vt.data.length ? vt.data.map(v => `<a class="card" style="margin-bottom:8px" href="#/n/${esc(v.reviews?.numbers?.raw)}">
-      <div class="num">${esc(v.reviews?.numbers?.display)}</div><div class="snippet">${esc(v.reviews?.description)}</div>
-      <div class="stats"><span class="stat ${v.value === 1 ? 'up' : 'down'}">${v.value === 1 ? ICON.up : ICON.down}${v.value === 1 ? 'You marked this Legit' : 'You marked this Scam'}</span><span>${esc(fmtDate(v.created_at))}</span></div></a>`).join('')
+  const votesHtml = vt.data.length ? vt.data.map(v => `<a class="card" style="margin-bottom:8px" href="#/n/${esc(v.numbers?.raw)}">
+      <div class="num">${esc(v.numbers?.display)}</div>
+      <div class="stats"><span class="stat ${v.value === 1 ? 'up' : 'down'}">${v.value === 1 ? ICON.up : ICON.down}${v.value === 1 ? 'You marked this Legit' : 'You marked this Scam'}</span><span>${esc(fmtDate(v.voted_at))}</span></div></a>`).join('')
     : `<div class="empty">You haven't voted yet.</div>`;
   box.innerHTML = `<div class="page-num" style="font-size:22px">${esc(displayName(user))}</div>
     <div class="muted" style="font-size:13px">${esc(user.email || '')}</div>
@@ -633,7 +619,7 @@ document.addEventListener('click', e => {
     case 'signup': openAuth('signup'); break;
     case 'close-auth': closeAuth(); break;
     case 'logout': db.auth.signOut().then(() => { toast('Logged out'); if (location.hash === '#/me') openMe(); }); break;
-    case 'vote': vote(el.dataset.id, Number(el.dataset.v)); break;
+    case 'vote': vote(Number(el.dataset.v)); break;
     case 'del-review': deleteReview(el); break;
     case 'retry-top': topRows = null; loadTop(); break;
     case 'retry-number': route(); break;
