@@ -121,6 +121,8 @@
   .vote.up.on { color: var(--up); border-color: var(--up); background: #0a1a0f; }
   .vote.down.on { color: var(--down); border-color: var(--down); background: #1a0a0a; }
   .vote.on svg { fill: currentColor; }
+  .vote .vlabel { font-weight: 500; }
+  .vote.up .vlabel { color: var(--up); } .vote.down .vlabel { color: var(--down); }
   .empty { text-align: center; padding: 28px 12px; color: var(--text3); font-size: 13px; }
 
   /* ---------- my activity ---------- */
@@ -293,7 +295,7 @@ function show(name) {
   window.scrollTo(0, 0);
 }
 const statsRow = (up, down, extra = '') =>
-  `<div class="stats">${extra}<span class="stat up">${ICON.up}${up}</span><span class="stat down">${ICON.down}${down}</span></div>`;
+  `<div class="stats">${extra}<span class="stat up">${ICON.up}Legit ${up}</span><span class="stat down">${ICON.down}Scam ${down}</span></div>`;
 
 /* ---------- nav + login hint ---------- */
 function renderNav() {
@@ -477,8 +479,8 @@ function renderList() {
       <div class="text">${esc(r.description)}</div>
       <div class="review-foot">
         <div class="votes">
-          <button class="vote up${my === 1 ? ' on' : ''}" data-act="vote" data-id="${esc(r.id)}" data-v="1" aria-pressed="${my === 1}" aria-label="Thumbs up" ${dis}>${ICON.up}<span>${r.up_count}</span></button>
-          <button class="vote down${my === -1 ? ' on' : ''}" data-act="vote" data-id="${esc(r.id)}" data-v="-1" aria-pressed="${my === -1}" aria-label="Thumbs down" ${dis}>${ICON.down}<span>${r.down_count}</span></button>
+          <button class="vote up${my === 1 ? ' on' : ''}" data-act="vote" data-id="${esc(r.id)}" data-v="1" aria-pressed="${my === 1}" aria-label="Legit, thumbs up: ${r.up_count}" ${dis}>${ICON.up}<span class="vlabel">Legit</span><span>${r.up_count}</span></button>
+          <button class="vote down${my === -1 ? ' on' : ''}" data-act="vote" data-id="${esc(r.id)}" data-v="-1" aria-pressed="${my === -1}" aria-label="Scam, thumbs down: ${r.down_count}" ${dis}>${ICON.down}<span class="vlabel">Scam</span><span>${r.down_count}</span></button>
         </div>
         ${mine ? `<button class="btn sm danger" data-act="del-review" data-id="${esc(r.id)}">Delete</button>` : ''}
       </div>
@@ -558,7 +560,7 @@ async function openMe() {
     : `<div class="empty">You haven't reviewed any numbers yet.</div>`;
   const votesHtml = vt.data.length ? vt.data.map(v => `<a class="card" style="margin-bottom:8px" href="#/n/${esc(v.reviews?.numbers?.raw)}">
       <div class="num">${esc(v.reviews?.numbers?.display)}</div><div class="snippet">${esc(v.reviews?.description)}</div>
-      <div class="stats"><span class="stat ${v.value === 1 ? 'up' : 'down'}">${v.value === 1 ? ICON.up : ICON.down}${v.value === 1 ? 'You liked this' : 'You disliked this'}</span><span>${esc(fmtDate(v.created_at))}</span></div></a>`).join('')
+      <div class="stats"><span class="stat ${v.value === 1 ? 'up' : 'down'}">${v.value === 1 ? ICON.up : ICON.down}${v.value === 1 ? 'You marked this Legit' : 'You marked this Scam'}</span><span>${esc(fmtDate(v.created_at))}</span></div></a>`).join('')
     : `<div class="empty">You haven't voted yet.</div>`;
   box.innerHTML = `<div class="page-num" style="font-size:22px">${esc(displayName(user))}</div>
     <div class="muted" style="font-size:13px">${esc(user.email || '')}</div>
