@@ -112,6 +112,10 @@
   .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; border: 1px solid var(--line2); border-radius: 4px; padding: 1px 7px; color: var(--text2); margin-right: 6px; }
   .review-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
   .votes { display: flex; gap: 8px; margin-top: 14px; }
+  .verdict { display: flex; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; margin-top: 14px; font-size: 15px; font-weight: 500; }
+  .verdict .up { color: var(--up); } .verdict .down { color: var(--down); }
+  .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; background: var(--line2); }
+  .bar i { display: block; } .bar .up { background: var(--up); } .bar .down { background: var(--down); }
   .vote-hint { font-size: 12px; color: var(--text3); margin-top: 8px; }
   .vote { display: inline-flex; align-items: center; gap: 7px; min-width: 64px; justify-content: center; padding: 9px 12px; border-radius: 999px;
     border: 1px solid var(--line2); background: var(--bg2); color: var(--text2); font-family: var(--mono); font-size: 13px; cursor: pointer; }
@@ -293,8 +297,19 @@ function show(name) {
   for (const v of ['home', 'number', 'me']) $('#view-' + v).hidden = v !== name;
   window.scrollTo(0, 0);
 }
-const statsRow = (up, down, extra = '') =>
-  `<div class="stats">${extra}<span class="stat up">${ICON.up}Legit ${up}</span><span class="stat down">${ICON.down}Scam ${down}</span></div>`;
+// share of voters on each side; the two always add up to 100
+function shares(up, down) {
+  const total = up + down;
+  let legit = total ? Math.round(up / total * 100) : 0;
+  if (up && down) legit = Math.min(99, Math.max(1, legit));   // never show 0% or 100% when people disagree
+  return { total, legit, scam: total ? 100 - legit : 0 };
+}
+const statsRow = (up, down, extra = '') => {
+  const s = shares(up, down);
+  return `<div class="stats">${extra}${s.total
+    ? `<span class="stat up">${ICON.up}${s.legit}% legit</span><span class="stat down">${ICON.down}${s.scam}% scam</span><span>${plural(s.total, 'vote')}</span>`
+    : '<span>No votes yet</span>'}</div>`;
+};
 
 /* ---------- nav + login hint ---------- */
 function renderNav() {
@@ -440,8 +455,11 @@ function renderHead() {
   if (!ctx) return;
   const { num, reviews, myVote } = ctx;
   const btn = (v, cls, label, count) => `<button class="vote ${cls}${myVote === v ? ' on' : ''}" data-act="vote" data-v="${v}" aria-pressed="${myVote === v}" aria-label="${label}: ${plural(count, 'vote')}">${ICON[cls]}<span class="vlabel">${label}</span><span>${count}</span></button>`;
+  const s = shares(num.legit_count, num.scam_count);
   $('#num-head').innerHTML = `<div class="page-num">${esc(num.display)}</div>
-    <div class="stats"><span>${plural(reviews.length, 'report')}</span></div>
+    <div class="stats"><span>${plural(reviews.length, 'report')}</span><span>${s.total ? `${s.total} ${s.total === 1 ? 'person' : 'people'} voted` : 'No votes yet'}</span></div>
+    ${s.total ? `<div class="verdict"><span class="up">${s.legit}% of people say it's legit</span><span class="down">${s.scam}% say it's a scam</span></div>
+    <div class="bar" aria-hidden="true"><i class="up" style="width:${s.legit}%"></i><i class="down" style="width:${s.scam}%"></i></div>` : ''}
     <div class="votes">${btn(1, 'up', 'Legit', num.legit_count)}${btn(-1, 'down', 'Scam', num.scam_count)}</div>
     <div class="vote-hint">${myVote ? `You said this number is ${myVote === 1 ? 'legit' : 'a scam'}. Tap again to undo.` : 'Is this number legit or a scam? One vote per person.'}</div>`;
 }
