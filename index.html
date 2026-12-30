@@ -286,6 +286,7 @@ const withTimeout = (p, ms = 15000) => Promise.race([p, new Promise((_, rej) => 
 
 /* ---------- state ---------- */
 let user = null;
+let isAdmin = false;            // only decides which buttons show; the database enforces it
 let authReady = false;
 let ctx = null;                 // number page: { num, reviews, myVote }  myVote: 1 Legit, -1 Scam, 0 none
 let navSeq = 0, searchSeq = 0, searchTimer = null, topRows = null;
@@ -472,7 +473,8 @@ function renderHead() {
     ${s.total ? `<div class="verdict"><span class="up">${s.legit}% of people say it's legit</span><span class="down">${s.scam}% say it's a scam</span></div>
     <div class="bar" aria-hidden="true"><i class="up" style="width:${s.legit}%"></i><i class="down" style="width:${s.scam}%"></i></div>` : ''}
     <div class="votes">${btn(1, 'up', 'Legit', num.legit_count)}${btn(-1, 'down', 'Scam', num.scam_count)}</div>
-    <div class="vote-hint">${myVote ? `You said this number is ${myVote === 1 ? 'legit' : 'a scam'}. Tap again to undo.` : 'Is this number legit or a scam? One vote per person.'}</div>`;
+    <div class="vote-hint">${myVote ? `You said this number is ${myVote === 1 ? 'legit' : 'a scam'}. Tap again to undo.` : 'Is this number legit or a scam? One vote per person.'}</div>${isAdmin ? `
+    <div class="review-foot"><button class="btn sm danger" data-act="del-number" data-id="${esc(num.id)}" data-confirm="Tap again to delete the number and all its reviews">Delete number</button></div>` : ''}`;
 }
 function renderComposer() {
   const box = $('#composer');
@@ -501,7 +503,7 @@ function renderList() {
     return `<article class="review${mine ? ' mine' : ''}">
       <div class="text">${esc(r.description)}</div>
       <div class="meta"><span>${mine ? '<span class="tag">You</span>' : ''}<span class="who">${esc(r.profiles?.name || 'Member')}</span></span><span>${esc(fmtDate(r.created_at))}</span></div>
-      ${mine ? `<div class="review-foot"><button class="btn sm danger" data-act="del-review" data-id="${esc(r.id)}">Delete</button></div>` : ''}
+      ${mine || isAdmin ? `<div class="review-foot"><button class="btn sm danger" data-act="del-review" data-id="${esc(r.id)}">Delete</button></div>` : ''}
     </article>`;
   }).join('');
 }
@@ -520,16 +522,33 @@ async function postReview(e) {
   topRows = null; toast('Review posted'); await loadReviews(ctx.num);
 }
 let delArm = null;
+function armDelete(btn) {                               // first tap arms the button, second tap deletes
+  const id = btn.dataset.id;
+  if (delArm === id) { delArm = null; btn.disabled = true; return true; }
+  const label = btn.textContent;
+  delArm = id; btn.textContent = btn.dataset.confirm || 'Tap again to delete';
+  setTimeout(() => { if (delArm === id) delArm = null; if (btn.isConnected && !btn.disabled) btn.textContent = label; }, 4000);
+  return false;
+}
 async function deleteReview(btn) {
-  if (delArm !== btn.dataset.id) {                      // first tap arms it
-    delArm = btn.dataset.id; btn.textContent = 'Tap again to delete';
-    setTimeout(() => { if (delArm === btn.dataset.id) { delArm = null; if (btn.isConnected) btn.textContent = 'Delete'; } }, 4000);
-    return;
-  }
-  delArm = null; btn.disabled = true;
-  const { error } = await db.from('reviews').delete().eq('id', btn.dataset.id);
-  if (error) { toast('Could not delete.', 'err'); btn.disabled = false; return; }
-  topRows = null; toast('Review deleted'); await loadReviews(ctx.num);
+  if (!armDelete(btn)) return;
+  const { data, error } = await db.from('reviews').delete().eq('id', btn.dataset.id).select('id');
+  if (error || !data.length) { console.error(error); toast('Could not delete.', 'err'); btn.disabled = false; return; }
+  topRows = null; toast('Review deleted'); if (ctx) await loadReviews(ctx.num);
+}
+async function deleteNumber(btn) {
+  if (!armDelete(btn)) return;
+  const { data, error } = await db.from('numbers').delete().eq('id', btn.dataset.id).select('id');
+  if (error || !data.length) { console.error(error); toast('Could not delete.', 'err'); btn.disabled = false; return; }
+  topRows = null; ctx = null; toast('Number deleted'); $('#result').innerHTML = ''; location.hash = '#/';
+}
+async function loadAdmin() {
+  const id = user?.id;
+  if (!id) { isAdmin = false; return; }
+  const { data } = await db.from('admins').select('user_id').eq('user_id', id).maybeSingle();
+  if (user?.id !== id) return;
+  isAdmin = !!data;
+  if (isAdmin && ctx) { renderHead(); renderList(); }
 }
 
 /* ---------- voting: one Legit or Scam vote per person per number; tap the same button again to undo ---------- */
@@ -629,9 +648,10 @@ async function submitAuth(e) {
 
 // Do NOT await database calls inside this callback (it can freeze logins). Defer them.
 db.auth.onAuthStateChange((event, session) => {
+  if (session?.user?.id !== user?.id) isAdmin = false;
   user = session?.user ?? null;
   setTimeout(() => {
-    renderNav();
+    renderNav(); loadAdmin();
     if (!authReady) { authReady = true; route(); return; }
     if (event === 'TOKEN_REFRESHED') return;
     const h = location.hash;
@@ -650,6 +670,7 @@ document.addEventListener('click', e => {
     case 'logout': db.auth.signOut().then(() => { toast('Logged out'); if (location.hash === '#/me') openMe(); }); break;
     case 'vote': vote(Number(el.dataset.v)); break;
     case 'del-review': deleteReview(el); break;
+    case 'del-number': deleteNumber(el); break;
     case 'retry-top': topRows = null; loadTop(); break;
     case 'retry-number': route(); break;
     case 'retry-me': openMe(); break;
