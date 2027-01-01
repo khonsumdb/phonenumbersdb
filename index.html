@@ -472,6 +472,7 @@ function renderHead() {
     <div class="stats"><span>${plural(reviews.length, 'report')}</span><span>${s.total ? `${s.total} ${s.total === 1 ? 'person' : 'people'} voted` : 'No votes yet'}</span></div>
     ${s.total ? `<div class="verdict"><span class="up">${s.legit}% of people say it's legit</span><span class="down">${s.scam}% say it's a scam</span></div>
     <div class="bar" aria-hidden="true"><i class="up" style="width:${s.legit}%"></i><i class="down" style="width:${s.scam}%"></i></div>` : ''}
+    <div class="vote-hint">Community reported. Ratings and reviews come from members and aren't checked by Phone Numbers.</div>
     <div class="votes">${btn(1, 'up', 'Legit', num.legit_count)}${btn(-1, 'down', 'Scam', num.scam_count)}</div>
     <div class="vote-hint">${myVote ? `You said this number is ${myVote === 1 ? 'legit' : 'a scam'}. Tap again to undo.` : 'Is this number legit or a scam? One vote per person.'}</div>${isAdmin ? `
     <div class="review-foot"><button class="btn sm danger" data-act="del-number" data-id="${esc(num.id)}" data-confirm="Tap again to delete the number and all its reviews">Delete number</button></div>` : ''}`;
