@@ -63,11 +63,34 @@
   .divider { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
   .muted { color: var(--text2); }
 
-  /* ---------- home hero: search sits in the middle of the first screen ---------- */
-  .hero { min-height: 58vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 16px 24px; }
-  .hero h1 { font-family: var(--mono); font-size: 26px; font-weight: 500; letter-spacing: -.04em; margin-bottom: 6px; }
-  .hero .sub1 { color: var(--text2); font-size: 14px; margin-bottom: 8px; }
-  .hero .sub2 { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: var(--text3); font-size: 13px; margin-bottom: 26px; }
+  /* ---------- main page: everything is centered ---------- */
+  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 56px 16px 64px; }
+  .hero h1 { font-family: var(--mono); font-size: clamp(34px, 6vw, 56px); font-weight: 500; line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
+  .hero .lead { max-width: 540px; margin: 18px 0 28px; font-size: 17px; color: #b0b0b0; text-wrap: balance; }
+  .note { font-size: 13px; color: #949494; }
+  .hero .note { margin-top: 14px; }
+  .sample { width: 100%; max-width: 520px; margin-top: 48px; }
+  .sample-card { margin-top: 10px; padding: 22px 20px; background: var(--bg1); border: 1px solid var(--line2); border-radius: 12px; }
+  .sample-card .num { font-size: 18px; }
+  .sample-card .bar { height: 8px; }
+  .hero blockquote .note { margin-top: 4px; }
+  .sample-card blockquote { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); text-wrap: balance; }
+  .band { border-top: 1px solid var(--line); text-align: center; }
+  .band.alt { background: var(--bg1); }
+  .band-in { max-width: 1040px; margin: 0 auto; padding: 56px 16px; }
+  .band h2 { font-family: var(--mono); font-size: 24px; font-weight: 500; letter-spacing: -.03em; line-height: 1.25; }
+  .band h2 + p { max-width: 480px; margin: 8px auto 0; color: #b0b0b0; text-wrap: balance; }
+  .band h2 + p + .note { margin-top: 8px; }
+  .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 32px 40px; margin-top: 36px; list-style: none; }
+  .trio h3 { font-size: 17px; font-weight: 500; }
+  .trio p { max-width: 280px; margin: 4px auto 0; color: #b0b0b0; text-wrap: balance; }
+  .trio svg { margin: 0 auto 12px; color: var(--up); }
+  .band .form { max-width: 520px; margin: 28px auto 0; text-align: left; }
+  .faq { max-width: 600px; margin: 28px auto 0; border-bottom: 1px solid var(--line2); }
+  .faq details { border-top: 1px solid var(--line2); padding: 14px 0; }
+  .faq summary { padding: 4px 0; font-size: 17px; font-weight: 500; cursor: pointer; }
+  .faq p { margin-top: 6px; color: #b0b0b0; text-wrap: balance; }
+  .foot { border-top: 1px solid var(--line); padding: 24px 16px; text-align: center; }
   .search { width: 100%; max-width: 520px; display: flex; gap: 8px; }
   .search input { font-family: var(--mono); letter-spacing: -.01em; }
   .search input::placeholder { font-family: var(--sans); letter-spacing: 0; }
@@ -82,11 +105,6 @@
   .stat { display: inline-flex; align-items: center; gap: 5px; }
   .stat.up { color: var(--up); } .stat.down { color: var(--down); }
   .stat svg { width: 15px; height: 15px; }
-
-  /* ---------- main page list ---------- */
-  .row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
-  .rank { font-family: var(--mono); font-size: 12px; color: var(--text3); width: 22px; padding-top: 16px; text-align: right; flex-shrink: 0; }
-  .row .card { flex: 1; min-width: 0; }
 
   /* ---------- report form ---------- */
   .form { display: grid; gap: 10px; }
@@ -153,7 +171,7 @@
 
   @media (min-width: 600px) {
     .nav { padding: 14px 24px; } .logo { font-size: 15px; }
-    .hero { padding: 48px 24px 32px; } .hero h1 { font-size: 32px; }
+    .hero { padding: 88px 24px 80px; } .band-in { padding: 72px 24px; } .band h2 { font-size: 28px; }
     .wrap { padding: 0 24px 96px; }
     .page-num { font-size: 32px; }
     .tiles { grid-template-columns: repeat(2, 1fr); max-width: 360px; }
@@ -172,25 +190,54 @@
 <!-- HOME -->
 <main id="view-home" hidden>
   <section class="hero">
-    <h1>Phone Numbers</h1>
-    <p class="sub1">Look up a number. See what people say.</p>
-    <p class="sub2" id="login-hint">You need to be logged in to add numbers, write reviews, and vote</p>
+    <h1>Who just called you?</h1>
+    <p class="lead">Look up any phone number and see what other people say about it: who was calling, what they wanted, and whether it's legit or a scam.</p>
     <form class="search" id="search-form" role="search">
       <input id="q" type="tel" inputmode="tel" autocomplete="off" placeholder="Enter a full phone number" aria-label="Search a phone number" maxlength="25" />
       <button class="btn primary" type="submit">Search</button>
     </form>
     <div id="result" aria-live="polite"></div>
+    <p class="note">Searching is free and you don't need an account.</p>
+    <div class="sample">
+      <p class="note">Example of what you'll see</p>
+      <div class="sample-card">
+        <div class="num">The number you searched</div>
+        <div class="verdict"><span class="up">20% say it's legit</span><span class="down">80% say it's a scam</span></div>
+        <div class="bar" aria-hidden="true"><i class="up" style="width:20%"></i><i class="down" style="width:80%"></i></div>
+        <blockquote>"Said my car warranty was about to expire. I never had one."<div class="note">Member review</div></blockquote>
+        <blockquote>"Someone selling insurance. Hung up when I asked for a name."<div class="note">Member review</div></blockquote>
+      </div>
+    </div>
   </section>
 
-  <div class="wrap">
-    <div class="label" id="top-label">Top 10 in the past 24 hours</div>
-    <div id="top-list"></div>
+  <section class="band alt"><div class="band-in">
+    <h2>How it works</h2>
+    <ol class="trio">
+      <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><h3>Look it up</h3><p>Type in the number that called you.</p></li>
+      <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M9 10h8M9 14h5"/></svg><h3>See what people say</h3><p>Read reviews and check the legit and scam votes.</p></li>
+      <li><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13 7 4 4"/></svg><h3>Add your own</h3><p>Sign up and tell the next person who was on the line.</p></li>
+    </ol>
+  </div></section>
 
-    <hr class="divider" />
+  <section class="band"><div class="band-in">
+    <h2>Calls worth looking up</h2>
+    <p>Not every unknown number is a scam. Here's what might be on the other end.</p>
+    <ul class="trio">
+      <li><h3>Insurance sales</h3><p>Quotes for health, car or life coverage.</p></li>
+      <li><h3>Robocalls</h3><p>A recording instead of a real person.</p></li>
+      <li><h3>Debt collectors</h3><p>Calls about a bill, yours or someone else's.</p></li>
+      <li><h3>Impostors</h3><p>People posing as your bank or the government.</p></li>
+      <li><h3>Deliveries and appointments</h3><p>Drivers, doctors' offices and repair visits.</p></li>
+      <li><h3>Real businesses</h3><p>Companies you know, on a number you don't.</p></li>
+    </ul>
+  </div></section>
 
-    <div class="label">Report a number</div>
+  <section class="band alt"><div class="band-in">
+    <h2>Got a call? Report it.</h2>
+    <p>A sentence is enough. Say who called and what they wanted, so the next person knows before they pick up.</p>
+    <p class="note" id="login-hint">You need to be logged in to post.</p>
     <form class="form" id="report-form" autocomplete="off">
-      <input id="r-num" type="tel" inputmode="tel" placeholder="Phone number, e.g. (555) 867-5309" maxlength="25" aria-label="Phone number" />
+      <input id="r-num" type="tel" inputmode="tel" placeholder="The number that called you" maxlength="25" aria-label="Phone number" />
       <textarea id="r-desc" rows="3" maxlength="280" placeholder="What happened? e.g. Robocall about my car warranty" aria-label="Description"></textarea>
       <div class="form-foot">
         <span class="counter" id="r-count">0 / 280</span>
@@ -198,7 +245,18 @@
       </div>
       <div id="r-msg" role="status"></div>
     </form>
-  </div>
+  </div></section>
+
+  <section class="band"><div class="band-in">
+    <h2>Good to know</h2>
+    <div class="faq">
+      <details open><summary>Do you check the reports?</summary><p>No. Everything is community reported. Ratings and reviews come from members and aren't checked by Phone Numbers.</p></details>
+      <details><summary>Do I need an account?</summary><p>Not to search. You do need one to add a number, write a review or vote.</p></details>
+      <details><summary>How do votes work?</summary><p>Each member gets one vote per number, legit or scam. You can undo it at any time.</p></details>
+    </div>
+  </div></section>
+
+  <footer class="foot note">Community reported. Not checked by Phone Numbers.</footer>
 </main>
 
 <!-- NUMBER PAGE -->
@@ -289,7 +347,7 @@ let user = null;
 let isAdmin = false;            // only decides which buttons show; the database enforces it
 let authReady = false;
 let ctx = null;                 // number page: { num, reviews, myVote }  myVote: 1 Legit, -1 Scam, 0 none
-let navSeq = 0, searchSeq = 0, searchTimer = null, topRows = null;
+let navSeq = 0, searchSeq = 0, searchTimer = null;
 let voting = false;
 
 const displayName = u => (u && (u.user_metadata?.name || (u.email || '').split('@')[0])) || 'Member';
@@ -346,30 +404,7 @@ function route() {
 window.addEventListener('hashchange', route);
 
 /* =====================  HOME  ===================== */
-function openHome() { show('home'); loadTop(); }
-
-async function loadTop() {
-  const box = $('#top-list');
-  if (topRows) renderTop(topRows); else box.innerHTML = loadingBlock();
-  // most reviews + votes in the past 24 hours, or the single latest number if there were none
-  const { data, error } = await db.rpc('recent_numbers');
-  if (error) { console.error(error); if (!topRows) box.innerHTML = errorBlock('Could not load the list right now.', 'retry-top'); return; }
-  topRows = data || []; renderTop(topRows);
-}
-function renderTop(rows) {
-  const box = $('#top-list');
-  $('#top-label').textContent = rows.length && !rows[0].is_recent ? 'Latest number' : 'Top 10 in the past 24 hours';
-  if (!rows.length) { box.innerHTML = `<div class="empty">No reports yet. Be the first to report a number.</div>`; return; }
-  box.innerHTML = rows.map((n, i) => `
-    <div class="row">
-      <div class="rank">${i + 1}</div>
-      <a class="card" href="#/n/${esc(n.raw)}">
-        <div class="num">${esc(n.display)}</div>
-        ${n.top_description ? `<div class="snippet">${esc(n.top_description)}</div>` : ''}
-        ${statsRow(n.up_total, n.down_total, `<span>${plural(n.review_count, 'report')}</span>`)}
-      </a>
-    </div>`).join('');
-}
+function openHome() { show('home'); }
 
 /* ---------- search (exact match on the full number) ---------- */
 async function runSearch(explicit) {
@@ -423,7 +458,7 @@ async function submitReport(e) {
       throw rev.error;
     }
     $('#r-num').value = ''; $('#r-desc').value = ''; $('#r-desc').dispatchEvent(new Event('input'));
-    topRows = null; toast('Report posted'); location.hash = '#/n/' + raw;
+    toast('Report posted'); location.hash = '#/n/' + raw;
   } catch (err) {
     console.error(err); setReportMsg('Could not post your report. Please try again.', 'err');
   }
@@ -520,7 +555,7 @@ async function postReview(e) {
     toast(error.code === '23505' ? 'You already reviewed this number.' : 'Could not post your review.', 'err');
     btn.disabled = false; if (error.code === '23505') loadReviews(ctx.num); return;
   }
-  topRows = null; toast('Review posted'); await loadReviews(ctx.num);
+  toast('Review posted'); await loadReviews(ctx.num);
 }
 let delArm = null;
 function armDelete(btn) {                               // first tap arms the button, second tap deletes
@@ -535,13 +570,13 @@ async function deleteReview(btn) {
   if (!armDelete(btn)) return;
   const { data, error } = await db.from('reviews').delete().eq('id', btn.dataset.id).select('id');
   if (error || !data.length) { console.error(error); toast('Could not delete.', 'err'); btn.disabled = false; return; }
-  topRows = null; toast('Review deleted'); if (ctx) await loadReviews(ctx.num);
+  toast('Review deleted'); if (ctx) await loadReviews(ctx.num);
 }
 async function deleteNumber(btn) {
   if (!armDelete(btn)) return;
   const { data, error } = await db.from('numbers').delete().eq('id', btn.dataset.id).select('id');
   if (error || !data.length) { console.error(error); toast('Could not delete.', 'err'); btn.disabled = false; return; }
-  topRows = null; ctx = null; toast('Number deleted'); $('#result').innerHTML = ''; location.hash = '#/';
+  ctx = null; toast('Number deleted'); $('#result').innerHTML = ''; location.hash = '#/';
 }
 async function loadAdmin() {
   const id = user?.id;
@@ -569,7 +604,7 @@ async function vote(v) {
   if (next === 0) res = await db.from('number_votes').delete().eq('number_id', num.id).eq('user_id', user.id);
   else if (prev === 0) res = await db.from('number_votes').insert({ number_id: num.id, user_id: user.id, value: next });
   else res = await db.from('number_votes').update({ value: next }).eq('number_id', num.id).eq('user_id', user.id);
-  voting = false; topRows = null;
+  voting = false;
   if (res.error) { console.error(res.error); toast('Could not save your vote.', 'err'); route(); }
 }
 
@@ -672,7 +707,6 @@ document.addEventListener('click', e => {
     case 'vote': vote(Number(el.dataset.v)); break;
     case 'del-review': deleteReview(el); break;
     case 'del-number': deleteNumber(el); break;
-    case 'retry-top': topRows = null; loadTop(); break;
     case 'retry-number': route(); break;
     case 'retry-me': openMe(); break;
     case 'prefill':
